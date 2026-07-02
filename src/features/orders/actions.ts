@@ -8,6 +8,7 @@ import { requireRol } from "@/lib/auth";
 import { getContainer } from "@/lib/container";
 import { createSupabaseAdminClient } from "@/lib/supabase/admin";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
+import { procesarOutbox } from "./wo-worker";
 
 export interface ConvertirResultado {
   error?: string;
@@ -20,10 +21,10 @@ export interface ConvertirResultado {
  * 2) El vendedor crea el pedido + líneas (RLS valida que es suyo). Un índice
  *    único sobre `cotizacion_id` garantiza **un pedido por cotización** incluso
  *    ante doble clic; el conflicto (23505) se resuelve redirigiendo al existente.
- * 3) El "worker del sistema" (service_role) procesa el outbox inline: encola con
- *    idempotency_key **derivada de la cotización** (estable entre reintentos),
- *    llama WorldOfficePort.crearPedido (mock en el concurso), marca el pedido
- *    enviado_wo, notifica al contable y audita.
+ * 3) Encola en `wo_outbox` con idempotency_key **derivada de la cotización**
+ *    (estable entre reintentos) y delega el envío al worker `procesarOutbox`
+ *    (service_role) — el mismo que usan el reintento manual y el futuro cron
+ *    (ADR-0004). Si el envío llega a WO, notifica al contable; siempre audita.
  *
  * Devuelve `{error}` si algo bloquea el commit (p.ej. stock insuficiente);
  * en éxito hace `redirect` al pedido.
@@ -143,15 +144,16 @@ export async function convertirEnPedido(cotizacionId: string): Promise<Convertir
     intentos: 1,
   });
 
-  const { worldOffice, notifications } = getContainer();
-  try {
-    const resultado = await worldOffice.crearPedido(payload);
-    await admin.from("pedidos").update({ estado: "enviado_wo", wo_order_id: resultado.woOrderId }).eq("id", pedido.id);
-    await admin
-      .from("wo_outbox")
-      .update({ estado: "sent", sent_at: new Date().toISOString() })
-      .eq("idempotency_key", idempotencyKey);
+  // Intento inline (camino rápido del caso feliz). El envío a World Office vive
+  // en UN worker reutilizable (procesarOutbox): lo comparten este intento, el
+  // reintento manual y —cuando se cablee— el cron que drena el outbox (ADR-0004).
+  // El worker deja pedido + wo_outbox consistentes pase lo que pase; si falla, el
+  // pedido queda 'error' con su payload guardado en el outbox (no se pierde).
+  const envio = await procesarOutbox({ pedidoId: pedido.id, idempotencyKey, payload });
 
+  // La notificación al contable solo tiene sentido si el pedido llegó a WO.
+  if (envio.ok) {
+    const { notifications } = getContainer();
     const destinatario = process.env.NOTIFICATION_TO_CONTABLE || "contable@emcompania.test";
     await admin.from("notificaciones").insert({
       pedido_id: pedido.id,
@@ -171,12 +173,6 @@ export async function convertirEnPedido(cotizacionId: string): Promise<Convertir
       .from("notificaciones")
       .update({ estado: "enviada", enviado_at: new Date().toISOString() })
       .eq("pedido_id", pedido.id);
-  } catch (e) {
-    await admin.from("pedidos").update({ estado: "error" }).eq("id", pedido.id);
-    await admin
-      .from("wo_outbox")
-      .update({ estado: "failed", last_error: e instanceof Error ? e.message : String(e) })
-      .eq("idempotency_key", idempotencyKey);
   }
 
   await supabase.from("cotizaciones").update({ estado: "convertida" }).eq("id", cot.id);
@@ -221,31 +217,29 @@ export async function reintentarEnvioWO(pedidoId: string): Promise<ConvertirResu
     .maybeSingle();
   if (!outbox) return { error: "No hay payload en el outbox para reintentar." };
 
-  const { worldOffice } = getContainer();
-  try {
-    const resultado = await worldOffice.crearPedido(outbox.payload as CrearPedidoWO);
-    await admin
-      .from("pedidos")
-      .update({ estado: "enviado_wo", wo_order_id: resultado.woOrderId })
-      .eq("id", pedidoId);
-    await admin
-      .from("wo_outbox")
-      .update({ estado: "sent", sent_at: new Date().toISOString(), last_error: null })
-      .eq("idempotency_key", outbox.idempotency_key);
-    await admin.from("audit_log").insert({
-      actor_id: perfil.id,
-      accion: "reintentar_wo",
-      entidad: "pedido",
-      entidad_id: pedidoId,
-      payload: { idempotencyKey: outbox.idempotency_key },
-    });
-  } catch (e) {
-    await admin
-      .from("wo_outbox")
-      .update({ estado: "failed", last_error: e instanceof Error ? e.message : String(e) })
-      .eq("idempotency_key", outbox.idempotency_key);
-    return { error: "El reintento falló. Revisa el estado del outbox." };
+  // Mismo worker que el envío original → reusa la MISMA idempotency_key, así que
+  // World Office trata el reintento como el mismo documento (nunca duplica).
+  const envio = await procesarOutbox({
+    pedidoId,
+    idempotencyKey: outbox.idempotency_key as string,
+    payload: outbox.payload as CrearPedidoWO,
+  });
+
+  if (!envio.ok) {
+    const detalle =
+      envio.clasificacion === "permanente"
+        ? "World Office rechaza un dato del pedido; corrígelo (reintentar no lo resuelve)."
+        : "Fue un fallo transitorio; puedes reintentar de nuevo.";
+    return { error: `El reintento falló. ${detalle}` };
   }
+
+  await admin.from("audit_log").insert({
+    actor_id: perfil.id,
+    accion: "reintentar_wo",
+    entidad: "pedido",
+    entidad_id: pedidoId,
+    payload: { idempotencyKey: outbox.idempotency_key },
+  });
 
   revalidatePath(`/pedidos/${pedidoId}`);
   return {};

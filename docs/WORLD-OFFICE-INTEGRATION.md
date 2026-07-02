@@ -330,9 +330,11 @@ cliente necesita para confiar la facturación a la plataforma.
 
 - **Token manager:** cachea el JWT (12h), lo renueva proactivamente a las ~11h, con lock
   para evitar renovaciones concurrentes; reintenta 1 vez ante `401`.
-- **Outbox pattern:** la creación de pedidos en WO no es síncrona con el clic del
-  vendedor. Se persiste en `wo_outbox` y un worker la procesa. Si WO está caído, el
-  pedido **no se pierde**: queda `pending` y se reintenta.
+- **Outbox pattern:** el pedido se persiste en `wo_outbox` (con su `idempotency_key`)
+  **antes** de tocar WO, y un worker único lo procesa (`procesarOutbox`). Si WO está
+  caído, el pedido **no se pierde**: su payload queda guardado y se reintenta. Hoy el
+  worker se invoca inline (camino rápido) y por reintento manual; el cron autónomo que lo
+  drena es el paso pendiente (ver **ADR-0004**).
 - **Reintentos con backoff exponencial** + jitter, máximo N intentos, luego `failed` con
   `last_error` visible para el admin.
 - **Clasificación de errores:** errores de validación (`TERCERO_ERRADO`, etc.) → no se
@@ -340,6 +342,13 @@ cliente necesita para confiar la facturación a la plataforma.
   → se reintentan.
 - **Observabilidad:** cada intento se loguea con la `idempotency_key`, el código de error
   de WO y el `moreInfo` de la respuesta.
+
+> **Estado de implementación (concurso):** el envío a WO está centralizado en un único
+> worker reutilizable (`src/features/orders/wo-worker.ts`) que comparten el intento inline,
+> el reintento manual y —al cablearse— el cron. La **clasificación de errores**
+> (reintentable / permanente / idempotente) ya es dominio puro y testeado
+> (`src/core/domain/wo-retry.ts`). Falta el **cron con backoff** que drena el outbox de
+> forma autónoma; su diseño y el porqué de diferirlo están en **ADR-0004**.
 
 ## 7. Sincronización de catálogo e inventario
 
