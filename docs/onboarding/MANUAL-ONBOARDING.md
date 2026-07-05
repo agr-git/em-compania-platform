@@ -22,7 +22,18 @@ rol: **Vendedor**, **Contable** o **Administrador**.
 2. Escribe tu correo y contraseña.
 3. Entras directo a tu panel según tu rol.
 
-> ¿Olvidaste la contraseña? Pídele al administrador que la restablezca.
+### ¿Olvidaste tu contraseña?
+
+Puedes recuperarla tú mismo, sin pedirle nada a nadie:
+
+1. En la pantalla de inicio de sesión, toca **"¿Olvidaste tu contraseña?"**.
+2. Escribe tu correo y presiona **"Enviarme el enlace"**.
+3. Revisa tu correo (también la carpeta de spam) y abre el enlace que te llegó.
+4. Crea tu contraseña nueva (mínimo 8 caracteres) y presiona **"Guardar y entrar"**.
+5. Entras directo a tu panel de siempre: **tu rol y permisos no cambian**.
+
+> El enlace del correo vence pronto. Si expiró, repite los pasos y usa el más reciente.
+> Si tu usuario fue desactivado, esta vía no lo reactiva: habla con el administrador.
 
 ---
 
