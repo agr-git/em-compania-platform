@@ -1,3 +1,4 @@
+import Link from "next/link";
 import { Logo } from "@/components/brand/logo";
 import { branding } from "@/lib/branding";
 import { LoginForm } from "./login-form";
@@ -19,6 +20,12 @@ export default function LoginPage() {
       </div>
 
       <LoginForm />
+
+      <p className="text-sm">
+        <Link href="/recuperar" className="text-neutral-500 underline hover:text-neutral-700">
+          ¿Olvidaste tu contraseña?
+        </Link>
+      </p>
 
       <p className="text-xs text-neutral-400">
         Demo: vendedor@emcompania.test · contraseña <code>Demo1234!</code>

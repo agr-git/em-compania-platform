@@ -32,9 +32,30 @@ sensible; **nunca** lo expongas al cliente (no lleva prefijo `NEXT_PUBLIC_`).
 > Concurso = adapters en `mock` (nada toca World Office real). El paso a producción real es
 > cambiar `WORLD_OFFICE_ADAPTER=real` (ver `WORLD-OFFICE-INTEGRATION.md`), sin tocar código.
 
+## Recuperación de contraseña (configuración en Supabase, una sola vez)
+
+El flujo `/recuperar → correo → /auth/confirm → /restablecer` requiere dos ajustes en el
+dashboard de Supabase (**Authentication → URL Configuration**):
+
+1. **Site URL:** la URL de producción (`https://<proyecto>.vercel.app`).
+2. **Redirect URLs:** agregar `https://<proyecto>.vercel.app/auth/confirm` y, para
+   previews/local, `https://*.vercel.app/auth/confirm` y `http://localhost:3000/auth/confirm`.
+   Sin esto, Supabase ignora el `redirectTo` y el enlace del correo no vuelve a la app.
+
+**Recomendado** (Authentication → Email Templates → *Reset password*): usar la variante con
+`token_hash`, que funciona aunque el usuario abra el correo en otro navegador/dispositivo:
+
+```html
+<a href="{{ .SiteURL }}/auth/confirm?token_hash={{ .TokenHash }}&type=recovery&next=/restablecer">Restablecer contraseña</a>
+```
+
+> El servicio de correo integrado de Supabase tiene un límite bajo de envíos/hora (suficiente
+> para demo). Para producción, configurar **SMTP propio** en Authentication → SMTP Settings.
+
 ## Notas
 
-- **Login (email/password)** funciona sin configurar redirect URLs en Supabase.
+- **Login (email/password)** funciona sin configurar redirect URLs en Supabase (la
+  **recuperación de contraseña sí las requiere**, ver sección anterior).
 - **Supabase** ya tiene el esquema, RLS, seed y los 3 usuarios demo aplicados (proyecto
   `skjwhfhicedslxhvwdkb`).
 - El repo es público, pero las env vars viven en Vercel, **no** en el repo.
