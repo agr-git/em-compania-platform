@@ -1,7 +1,14 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useState, useSyncExternalStore } from "react";
 import { formatCOP } from "@/lib/format";
+
+// El origin solo se conoce en el navegador. useSyncExternalStore lo lee sin
+// hydration mismatch (el servidor renderiza "" → ruta relativa; el cliente
+// re-renderiza con el valor real tras hidratar) y sin setState en un efecto.
+const suscribirNoop = () => () => {};
+const leerOrigin = () => window.location.origin;
+const leerOriginServidor = () => "";
 
 /**
  * Acciones para compartir la cotización con el cliente EN EL MOMENTO:
@@ -19,10 +26,7 @@ export function CompartirCotizacion({
   total: number;
 }) {
   const [copiado, setCopiado] = useState(false);
-  // El origin solo se conoce en cliente; se resuelve tras montar para que el
-  // primer render (SSR y cliente) coincida con la ruta relativa (sin hydration mismatch).
-  const [origin, setOrigin] = useState("");
-  useEffect(() => setOrigin(window.location.origin), []);
+  const origin = useSyncExternalStore(suscribirNoop, leerOrigin, leerOriginServidor);
 
   const rutaPublica = `/c/${shareToken}`;
   const urlPublica = origin ? `${origin}${rutaPublica}` : rutaPublica;
