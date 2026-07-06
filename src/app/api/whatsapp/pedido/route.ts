@@ -37,7 +37,14 @@ export async function POST(req: Request) {
   if (!config.habilitado) {
     return NextResponse.json({ error: "Canal WhatsApp deshabilitado" }, { status: 403 });
   }
-  if (!config.ingestToken || req.headers.get("authorization") !== `Bearer ${config.ingestToken}`) {
+  // Aceptamos el token de la config en BD o el `WHATSAPP_INGEST_TOKEN` de env
+  // (compatibilidad con el agente Kapso que aún use el token original). Cualquiera
+  // válido autoriza; ambos son secretos de servidor.
+  const auth = req.headers.get("authorization");
+  const envToken = process.env.WHATSAPP_INGEST_TOKEN;
+  const autorizado =
+    (config.ingestToken && auth === `Bearer ${config.ingestToken}`) || (envToken && auth === `Bearer ${envToken}`);
+  if (!autorizado) {
     return NextResponse.json({ error: "No autorizado" }, { status: 401 });
   }
 
