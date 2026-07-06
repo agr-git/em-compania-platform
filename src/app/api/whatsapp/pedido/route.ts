@@ -1,32 +1,43 @@
 import { NextResponse } from "next/server";
 import { z } from "zod";
-import { calcularTotales, totalLinea } from "@/core/domain/cotizacion";
+import { getWhatsappConfig } from "@/features/whatsapp/config";
+import { ingestarPedidoWhatsapp } from "@/features/whatsapp/ingest";
 import { createSupabaseAdminClient } from "@/lib/supabase/admin";
 
 /**
  * Ingesta de pedidos por WhatsApp (canal Kapso). WhatsApp = "otra cara" del mismo
  * backend: crea una COTIZACIÓN borrador (revisable por un vendedor), no un pedido.
- * Autenticado con token propio (WHATSAPP_INGEST_TOKEN), no con sesión de usuario.
+ * Autenticado con el token del canal (tabla `whatsapp_config`, gestionable desde
+ * el panel admin), no con sesión de usuario.
  *
- * Body: { telefono?, items: [{ consulta, cantidad }] }
- * El agente extrae { consulta (texto/código del producto), cantidad } y aquí se
- * resuelve el producto con la búsqueda dual y se arma la cotización.
+ * Body: acepta `{ items: [{ consulta, cantidad }] }` (el agente ya estructuró) o
+ * `{ mensaje }` (texto libre → cascada parser→LLM). `telefono` opcional.
  */
-const bodySchema = z.object({
-  telefono: z.string().optional(),
-  items: z
-    .array(
-      z.object({
-        consulta: z.string().min(1),
-        cantidad: z.coerce.number().positive().max(10000).default(1),
-      }),
-    )
-    .min(1),
-});
+const bodySchema = z
+  .object({
+    telefono: z.string().optional(),
+    mensaje: z.string().min(1).max(2000).optional(),
+    items: z
+      .array(
+        z.object({
+          consulta: z.string().min(1),
+          cantidad: z.coerce.number().positive().max(10000).default(1),
+        }),
+      )
+      .optional(),
+  })
+  .refine((b) => (b.items && b.items.length > 0) || (b.mensaje && b.mensaje.trim().length > 0), {
+    message: "Envía `items` o `mensaje`.",
+  });
 
 export async function POST(req: Request) {
-  const token = process.env.WHATSAPP_INGEST_TOKEN;
-  if (!token || req.headers.get("authorization") !== `Bearer ${token}`) {
+  const sb = createSupabaseAdminClient();
+  const config = await getWhatsappConfig(sb);
+
+  if (!config.habilitado) {
+    return NextResponse.json({ error: "Canal WhatsApp deshabilitado" }, { status: 403 });
+  }
+  if (!config.ingestToken || req.headers.get("authorization") !== `Bearer ${config.ingestToken}`) {
     return NextResponse.json({ error: "No autorizado" }, { status: 401 });
   }
 
@@ -35,97 +46,25 @@ export async function POST(req: Request) {
     return NextResponse.json({ error: "Payload inválido" }, { status: 400 });
   }
 
-  const sb = createSupabaseAdminClient();
-
-  const { data: cliente } = await sb
-    .from("clientes")
-    .select("id, descuento_default")
-    .eq("nombre", "Canal WhatsApp")
-    .maybeSingle();
-  if (!cliente) return NextResponse.json({ error: "Cliente 'Canal WhatsApp' no configurado" }, { status: 500 });
-
-  const vendedorEmail = process.env.WHATSAPP_VENDEDOR_EMAIL || "vendedor@emcompania.test";
-  const { data: vendedor } = await sb.from("profiles").select("id").eq("email", vendedorEmail).maybeSingle();
-  if (!vendedor) return NextResponse.json({ error: "Vendedor por defecto no encontrado" }, { status: 500 });
-
-  const descuento = Number(cliente.descuento_default);
-  const lineas: {
-    producto_id: string;
-    codigo_contable_snap: string;
-    descripcion_snap: string;
-    cantidad: number;
-    precio_unitario: number;
-    descuento_pct: number;
-    total_linea: number;
-  }[] = [];
-  const noEncontrados: string[] = [];
-
-  for (const it of parsed.data.items) {
-    const { data: match } = await sb.rpc("buscar_productos", {
-      termino: it.consulta,
-      limite: 1,
-      desplazamiento: 0,
-    });
-    const p = (match ?? [])[0];
-    if (!p) {
-      noEncontrados.push(it.consulta);
-      continue;
-    }
-    const precio = Number(p.precio_lista);
-    lineas.push({
-      producto_id: p.id,
-      codigo_contable_snap: p.codigo_contable,
-      descripcion_snap: p.descripcion,
-      cantidad: it.cantidad,
-      precio_unitario: precio,
-      descuento_pct: descuento,
-      total_linea: totalLinea({ cantidad: it.cantidad, precioUnitario: precio, descuentoPct: descuento }),
-    });
-  }
-
-  if (lineas.length === 0) {
-    return NextResponse.json(
-      { ok: false, error: "No se reconoció ningún producto.", no_encontrados: noEncontrados },
-      { status: 200 },
-    );
-  }
-
-  const totales = calcularTotales(
-    lineas.map((l) => ({ cantidad: l.cantidad, precioUnitario: l.precio_unitario, descuentoPct: l.descuento_pct })),
-  );
-
-  const { data: cot, error } = await sb
-    .from("cotizaciones")
-    .insert({
-      vendedor_id: vendedor.id,
-      cliente_id: cliente.id,
-      estado: "enviada",
-      subtotal: totales.subtotal,
-      total: totales.total,
-    })
-    .select("id")
-    .single();
-  if (error) return NextResponse.json({ error: "No se pudo crear la cotización" }, { status: 500 });
-
-  await sb.from("cotizacion_items").insert(lineas.map((l) => ({ ...l, cotizacion_id: cot.id })));
-  await sb.from("audit_log").insert({
-    actor_id: vendedor.id,
-    accion: "cotizacion_whatsapp",
-    entidad: "cotizacion",
-    entidad_id: cot.id,
-    payload: { telefono: parsed.data.telefono ?? null, no_encontrados: noEncontrados },
+  const result = await ingestarPedidoWhatsapp({
+    mensaje: parsed.data.mensaje,
+    items: parsed.data.items,
+    telefono: parsed.data.telefono,
   });
+
+  if (!result.ok) {
+    // 200 con ok:false para errores de negocio (producto no reconocido); 500 solo
+    // si algo de infraestructura falló al crear la cotización.
+    const status = result.error?.includes("cotización") ? 500 : 200;
+    return NextResponse.json({ ok: false, error: result.error, no_encontrados: result.noEncontrados }, { status });
+  }
 
   return NextResponse.json({
     ok: true,
-    cotizacion_id: cot.id,
-    total: totales.total,
-    lineas: lineas.map((l) => ({
-      codigo: l.codigo_contable_snap,
-      descripcion: l.descripcion_snap,
-      cantidad: l.cantidad,
-      total: l.total_linea,
-    })),
-    no_encontrados: noEncontrados,
+    cotizacion_id: result.cotizacionId,
+    total: result.total,
+    via: result.via,
+    lineas: result.lineas,
+    no_encontrados: result.noEncontrados,
   });
 }
