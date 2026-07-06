@@ -45,6 +45,26 @@ export async function updateSession(request: NextRequest) {
     return NextResponse.redirect(url);
   }
 
+  // Desactivación en vivo: si el admin desactiva a un usuario con sesión abierta,
+  // este es el único punto que corta el acceso de inmediato (los guards de layout
+  // y `getCurrentProfile` no pueden cerrar sesión durante el render de un RSC).
+  // El login y la recuperación ya bloquean por su cuenta; aquí cubrimos la sesión viva.
+  if (user && !isPublicApi && !isPublicQuote && !isAuthCallback) {
+    const { data: perfil } = await supabase.from("profiles").select("activo").eq("id", user.id).single();
+    if (perfil && perfil.activo === false) {
+      await supabase.auth.signOut();
+      const url = request.nextUrl.clone();
+      url.pathname = "/login";
+      url.search = "";
+      url.searchParams.set("inactivo", "1");
+      const res = NextResponse.redirect(url);
+      // signOut() dejó las cookies de auth expiradas en supabaseResponse; las copiamos
+      // a la respuesta de redirect para que el navegador realmente pierda la sesión.
+      supabaseResponse.cookies.getAll().forEach((c) => res.cookies.set(c));
+      return res;
+    }
+  }
+
   if (user && isAuthRoute) {
     // La raíz enruta por rol.
     const url = request.nextUrl.clone();
