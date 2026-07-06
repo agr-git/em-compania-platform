@@ -10,8 +10,20 @@
 > Actos 2 y 3 (cómo se construyó + World Office) = **el peso**, ~70%. El Acto 3 es el que
 > más puntúa: máximo detalle, sin recortar.
 >
-> **Duración objetivo:** 9–11 min. **Tono:** técnico, seguro, concreto. Colombia.
+> **Duración:** techo de YouTube **20 min** (regla del concurso). Objetivo 12–15 min —
+> hay holgura para profundizar en lo técnico, y eso es exactamente lo que puntúa. No
+> rellenar: cada minuto extra debe ser detalle técnico real, no producto bonito repetido.
+> **Tono:** técnico, seguro, concreto. Colombia.
 > **Formato de cada escena:** `[PANTALLA]` lo que se ve · `[VOZ]` lo que se dice · `[NOTA]` producción.
+>
+> **Sobre construir con IA (feedback del jurado, textual):** *"Si lo construyeron con IA,
+> perfecto, cuéntenlo con toda confianza. Lo que califica no es la herramienta, es que
+> ustedes entiendan y sepan explicar su propia solución. Así le haya tocado preguntarle a
+> la misma herramienta cómo funciona, perfecto, pero entiéndalo y explíquenoslo usted."*
+> → **Regla del guion:** decir sin rodeos que se construyó con Claude Code y qué se usó,
+> pero **cada afirmación técnica va narrada en primera persona explicando el porqué y el
+> cómo por dentro** —no "Claude lo hizo", sino "decidí X porque Y, y funciona así por
+> dentro". Los Actos 2 y 3 *son* la demostración de que se entiende la solución.
 
 ---
 
@@ -19,16 +31,27 @@
 
 | Acto | Bloque | Min | Peso |
 |---|---|---|---|
-| **1** | El dolor + producto funcionando (vendedor + contable) | 0:00–3:00 | Contexto |
-| **2** | Cómo lo construí: arquitectura hexagonal, datos, seguridad, realtime | 3:00–5:30 | Alto |
-| **3** | **La conexión con World Office (el corazón)** | 5:30–10:00 | **Máximo** |
-| — | Cierre | 10:00–10:30 | — |
+| **0** | Cold open: qué es, con qué se construyó (Claude Code) | 0:00–0:40 | Encuadre |
+| **1** | El dolor + producto funcionando (vendedor + contable + admin) | 0:40–4:00 | Contexto |
+| **2** | Cómo lo construí: hexagonal, datos, seguridad, realtime | 4:00–7:30 | Alto |
+| **3** | **La conexión con World Office (el corazón)** | 7:30–14:00 | **Máximo** |
+| — | Cierre | 14:00–14:45 | — |
+
+> Los tiempos son guía, no camisa de fuerza: el techo es 20 min y el Acto 3 puede
+> estirarse si hace falta más detalle. Lo que sobra es Acto 1 (producto), no Acto 3.
+
+---
+
+## ACTO 0 · Cold open (0:00–0:40)
+- **[PANTALLA]** Título limpio: *"E.M. Compañía · Plataforma de Cotización y Pedidos"*. Debajo, en pequeño, el stack: Next.js 16 · Supabase · arquitectura hexagonal. Opcional: el editor con el repo abierto de fondo.
+- **[VOZ]** "Hola, soy [nombre]. Esto es la plataforma que construí para E.M. Compañía: cotizaciones y pedidos que van directo a World Office, listos para facturar. La construí con **Claude Code** como par de programación —lo digo de frente— pero en los próximos minutos no les voy a mostrar *que* la hizo una IA, sino que **yo entiendo cómo funciona por dentro**: las decisiones de arquitectura, por qué las tomé, y sobre todo cómo planteo la conexión con World Office. Vamos a mostrar y explicar todo, porque lo que no se ve, no se puede evaluar."
+- **[NOTA]** Este encuadre es deliberado: responde al criterio del jurado de frente. Corto y con seguridad. No pedir disculpas por usar IA —al contrario.
 
 ---
 
 ## ACTO 1 · El dolor + el producto funcionando (contexto)
 
-### Escena 1.1 — El problema (0:00–0:35)
+### Escena 1.1 — El problema (0:40–1:15)
 - **[PANTALLA]** Sin UI aún: título simple *"E.M. Compañía · 40 años, 3 vendedores en calle"*. Opcional: foto/mock de un chat de WhatsApp con una foto y un audio de pedido.
 - **[VOZ]** "E.M. Compañía lleva 40 años vendiendo sellos mecánicos, capacitores y refrigeración con tres vendedores en la calle. Hoy los pedidos entran por WhatsApp —fotos y audios— y alguien los vuelve a digitar a mano antes de facturar en World Office. Ese re-tecleo es lento y se presta a errores. Esta plataforma reemplaza ese flujo: el vendedor cotiza, arma el pedido, y el pedido queda listo para que contabilidad lo convierta en factura en World Office con un clic."
 - **[NOTA]** Corto. El objetivo es plantar el "por qué". No entrar en tecnología todavía.
@@ -52,19 +75,25 @@
 - **[VOZ]** "Del otro lado, contabilidad ve el pedido aparecer en tiempo real —sin recargar, sin que nadie le avise por WhatsApp. Filtra por vendedor, y con un clic contabiliza y factura. En el concurso esto corre simulado; en producción, ese mismo clic dispara la facturación electrónica real en World Office. Ya volveremos a eso en detalle."
 - **[NOTA]** Split-screen (vendedor izquierda, contable derecha) para que se vea la campana encenderse **en el momento** en que el vendedor confirma. Es el "wow" del realtime. Vale oro grabarlo en una sola toma.
 
-### Escena 1.4 — Puente al admin y a lo técnico (2:45–3:00)
-- **[PANTALLA]** Flash rápido del panel admin (`/admin`): alta de usuario, carga de inventario por CSV, y el **tablero** con los 6 KPIs.
-- **[VOZ]** "El administrador controla todo sin depender de un técnico: crea vendedores y contables, sube el catálogo por CSV y ve el negocio en un tablero. Pero lo interesante no es solo que funcione —es *cómo* está construido para que ese último 10% con World Office se conecte sin reescribir nada. Vamos allá."
-- **[NOTA]** Transición dura hacia el Acto 2. Aquí baja el "modo demo" y sube el "modo ingeniería".
+### Escena 1.4 — El administrador (2:45–3:35)
+- **[PANTALLA]** Panel admin (`/admin`): alta de usuario, carga de inventario por CSV, y el **tablero** con los 6 KPIs. Luego la sección **Canal WhatsApp (Kapso)**: mostrar el webhook + token y pulsar **"Probar el canal"** → aparece la cotización borrador creada.
+- **[VOZ]** "El administrador controla todo sin depender de un técnico: crea vendedores y contables, sube el catálogo por CSV y ve el negocio en un tablero. Y si mañana quieren activar el canal de WhatsApp, lo prueban desde aquí mismo: pego el mensaje de un cliente, le doy *probar*, y la plataforma crea una cotización borrador que un vendedor revisa —sin instalar nada. WhatsApp no es un módulo aparte: es otra cara del mismo backend."
+- **[NOTA]** El beat del canal WhatsApp corresponde a la **Opción A** (sección de admin para probar Kapso). Si aún no está implementada al grabar, omitir este sub-beat o mostrarlo desde el mockup/staging. Transición dura hacia el Acto 2: baja el "modo demo", sube el "modo ingeniería".
 
 ---
 
 ## ACTO 2 · Cómo lo construí (arquitectura)
 
 > A partir de aquí: pantalla dividida entre **código real del repo** y **diagramas**. Se
-> narra sobre el código, no sobre slides genéricos.
+> narra sobre el código, no sobre slides genéricos. **Los timecodes por escena son
+> indicativos** —lo que importa es el orden y que cada punto técnico respire.
 
-### Escena 2.1 — La decisión de arquitectura: Hexagonal (3:00–4:00)
+### Escena 2.0 — Con qué y cómo lo construí (4:00–4:30)
+- **[PANTALLA]** El editor con el repo: estructura de carpetas (`features/`, `core/ports`, `core/adapters`, `supabase/`), y un vistazo al historial de commits.
+- **[VOZ]** "Antes de entrar al detalle: el stack es Next.js 16 con TypeScript estricto, React 19, Supabase para datos, autenticación y realtime, y Vercel para el despliegue. Lo construí con Claude Code, iterando en decisiones que tomé yo: qué patrón de arquitectura, cómo modelar los datos, cómo aislar World Office. Donde tuve dudas de cómo funcionaba algo, pregunté y lo estudié hasta entenderlo —y justo por eso se los puedo explicar ahora. Nada de lo que sigue es una caja negra para mí."
+- **[NOTA]** Cumple el pedido del jurado: decir qué se usó, con confianza, y encuadrar que lo que viene es *comprensión demostrada*. 30 segundos, sin extenderse.
+
+### Escena 2.1 — La decisión de arquitectura: Hexagonal (4:30–5:30)
 - **[PANTALLA]** El diagrama de `docs/ARCHITECTURE.md` (features → ports → adapters). Al lado, `src/core/ports/world-office.port.ts` abierto.
 - **[VOZ]** "La regla de oro del proyecto: la lógica de negocio no conoce el mundo exterior. No sabe que existe World Office ni Gmail. Habla con **puertos** —interfaces— y en el arranque se le inyecta un **adapter** concreto según el entorno. En el concurso corre el `WorldOfficeMockAdapter`; en producción, el `WorldOfficeApiAdapter`. Ambos implementan exactamente el mismo contrato, `WorldOfficePort`. ¿Por qué importa esto? Porque **pasar de simulación a producción es cambiar una variable de entorno** —`WORLD_OFFICE_ADAPTER=mock` a `real`— sin tocar una sola línea de dominio. Ese es el corazón de por qué puedo entregar el 90% hoy y que el 10% encaje sin fricción."
 - **[NOTA]** Mostrar en `.env.example` la línea `WORLD_OFFICE_ADAPTER=mock` y, en `src/lib/container.ts`, el composition root que inyecta el adapter. Es la prueba visual del argumento.
@@ -130,12 +159,22 @@
 
 ## Checklist de producción
 
+> **Entrega:** video de **YouTube, máximo 20 min**. Fecha límite **7 de julio, 11:59 pm**.
+> Se recibe **solo por la plataforma** del concurso. Regla de oro: *lo que no esté dicho y
+> mostrado en el video, no se puede calificar.*
+
 **Antes de grabar:**
+- [ ] Grabar contra el **deploy de Vercel** (no hace falta `.env.local`); confirmar que tiene datos seed cargados.
 - [ ] Entorno con datos seed cargado (usuarios de los 3 roles, catálogo, algunas cotizaciones/pedidos de ejemplo).
 - [ ] Dos sesiones/ventanas listas (vendedor + contable) para el split-screen del realtime (Escena 1.3).
 - [ ] `pnpm test` grabable en verde (10/10) para la Escena 2.3.
 - [ ] `docs/WORLD-OFFICE-INTEGRATION.md` abierto y navegable por secciones (§2.1, §2.4, §2.5, §2.6, §4, §5, §6, §8).
 - [ ] `src/core/ports/world-office.port.ts`, `src/core/domain/idempotency.ts`, `wo-retry.ts`, `wo-worker.ts`, `container.ts` abiertos en pestañas.
+
+**Sobre construir con IA (Acto 0 y 2.0):**
+- [ ] Decir con confianza que se usó Claude Code, y qué stack se usó.
+- [ ] Encuadrar que el video demuestra **entendimiento**, no autoría de la herramienta: cada afirmación técnica narrada como decisión propia ("decidí X porque Y").
+- [ ] Nunca decir "Claude lo hizo y no sé cómo" — el jurado penaliza justo eso.
 
 **"No te saltes esto" (lo que más puntúa — Acto 3):**
 - [ ] El argumento `mock ↔ real = 1 variable de entorno` dicho al menos 2 veces (Acto 2 y cierre).
