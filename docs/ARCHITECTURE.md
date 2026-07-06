@@ -93,3 +93,27 @@ demuestra que lo entregado y lo pendiente encajan de verdad.
 - Secretos solo en env. El token de WO nunca llega al cliente; vive en el servidor.
 - Auditoría: `audit_log` registra acciones sensibles (crear/eliminar usuarios, enviar
   pedido a WO, facturar).
+
+## Personalización de marca (branding kit en ~5 min)
+
+La identidad visual es un **puerto más**: la app no tiene colores ni textos de marca
+hardcodeados en los componentes. Toda la marca vive en un único punto de edición
+(`src/lib/branding.ts`) y fluye hacia la UI por variables CSS, sin refactor.
+
+- **Un solo archivo de verdad:** `src/lib/branding.ts` define nombre, tagline, logo
+  (monograma o imagen en `/public`) y la paleta (`colors`). Ningún componente referencia
+  un color o un texto de marca a mano.
+- **Cómo llega a la UI:** `brandCssVars()` convierte la paleta en variables `--brand-*`
+  que el root layout inyecta en `<html style=…>`. `globals.css` las expone como tokens
+  Tailwind (`bg-brand-primary`, `text-brand-blue`, `border-brand-border`…) y **remapea los
+  neutrales** a tonos cálidos derivados de la marca. Resultado: cambiar la paleta re-tematiza
+  toda la app —incluidos grises, sombras y superficies— sin tocar un solo componente.
+- **Flujo de personalización con la skill de branding:** una skill de extracción de marca
+  toma la URL o el logo del cliente y devuelve su **kit** (paleta exacta, variantes de logo,
+  tipografía). Ese kit se vuelca en los campos de `branding.ts` (y, si aplica, un
+  `/public/logo.svg` + `logo: { type: "image" }`). Como el CSS/HTML ya está estructurado para
+  recibir esos valores por variables, la app queda re-marcada en **~5 minutos, sin refactor y
+  sin riesgo de romper el layout** —solo cambian los tokens, no el árbol de componentes.
+- **Por qué es defendible:** es el mismo principio puerto/adapter aplicado a la presentación.
+  Hoy corre el tema de E.M. Compañía; mañana, para otro cliente (o para revender la plataforma
+  white-label), es cambiar el contenido de un archivo, no reescribir vistas.

@@ -68,6 +68,10 @@ export async function crearUsuario(
 /** Activa o desactiva un usuario (no se borra histórico). */
 export async function setUsuarioActivo(userId: string, activo: boolean) {
   const admin = await requireAdmin();
+  // Un admin no puede desactivarse a sí mismo (evita el auto-lockout en vivo).
+  if (userId === admin.id && !activo) {
+    throw new Error("No puedes desactivar tu propia cuenta.");
+  }
   const supabase = await createSupabaseServerClient();
 
   const { error } = await supabase.from("profiles").update({ activo }).eq("id", userId);
