@@ -5,24 +5,30 @@
  * Ver docs/ARCHITECTURE.md §"Reglas de dependencia".
  */
 import { z } from "zod";
+import { AnthropicHaikuInterprete } from "@/core/adapters/interprete.haiku";
+import { InterpreteMockAdapter } from "@/core/adapters/interprete.mock";
 import { NotificationMockAdapter } from "@/core/adapters/notification.mock";
 import { WorldOfficeMockAdapter } from "@/core/adapters/world-office.mock";
+import type { InterpretePedidoPort } from "@/core/ports/interprete-pedido.port";
 import type { NotificationPort } from "@/core/ports/notification.port";
 import type { WorldOfficePort } from "@/core/ports/world-office.port";
 
 const envSchema = z.object({
   WORLD_OFFICE_ADAPTER: z.enum(["mock", "real"]).default("mock"),
   NOTIFICATION_ADAPTER: z.enum(["mock", "gmail"]).default("mock"),
+  INTERPRETE_ADAPTER: z.enum(["mock", "haiku"]).default("mock"),
 });
 
 const env = envSchema.parse({
   WORLD_OFFICE_ADAPTER: process.env.WORLD_OFFICE_ADAPTER,
   NOTIFICATION_ADAPTER: process.env.NOTIFICATION_ADAPTER,
+  INTERPRETE_ADAPTER: process.env.INTERPRETE_ADAPTER,
 });
 
 export interface Container {
   worldOffice: WorldOfficePort;
   notifications: NotificationPort;
+  interprete: InterpretePedidoPort;
 }
 
 function buildWorldOffice(): WorldOfficePort {
@@ -42,6 +48,15 @@ function buildNotifications(): NotificationPort {
   return new NotificationMockAdapter();
 }
 
+function buildInterprete(): InterpretePedidoPort {
+  // El cliente Anthropic se instancia perezosamente dentro del adapter, así que
+  // importarlo aquí no requiere la clave hasta que INTERPRETE_ADAPTER=haiku la use.
+  if (env.INTERPRETE_ADAPTER === "haiku") {
+    return new AnthropicHaikuInterprete();
+  }
+  return new InterpreteMockAdapter();
+}
+
 let singleton: Container | null = null;
 
 export function getContainer(): Container {
@@ -49,6 +64,7 @@ export function getContainer(): Container {
     singleton = {
       worldOffice: buildWorldOffice(),
       notifications: buildNotifications(),
+      interprete: buildInterprete(),
     };
   }
   return singleton;
