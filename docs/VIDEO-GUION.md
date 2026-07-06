@@ -24,6 +24,14 @@
 > pero **cada afirmación técnica va narrada en primera persona explicando el porqué y el
 > cómo por dentro** —no "Claude lo hizo", sino "decidí X porque Y, y funciona así por
 > dentro". Los Actos 2 y 3 *son* la demostración de que se entiende la solución.
+>
+> **El "cómo" (chain of thought del equipo):** el **Acto 1.5** narra sobre un canvas de
+> **Excalidraw** el proceso real —tres personas con roles claros dirigiendo la IA: David
+> (planner/arquitecto), Alejandro (builder con Claude Code) y Juan Felipe (QA humano +
+> agéntico). Es la evidencia más directa del criterio "entiéndanlo y explíquenlo ustedes".
+> **Modelos usados (decir con precisión):** planeación con **Opus 4.8 en effort Max**;
+> desarrollo con **Opus 4.8 en effort high**; en un punto se auditó con **Fable** para una
+> segunda mirada —pero todo el desarrollo fue con Opus 4.8.
 
 ---
 
@@ -33,12 +41,13 @@
 |---|---|---|---|
 | **0** | Cold open: qué es, con qué se construyó (Claude Code) | 0:00–0:40 | Encuadre |
 | **1** | El dolor + producto funcionando (vendedor + contable + admin) | 0:40–4:00 | Contexto |
-| **2** | Cómo lo construí: hexagonal, datos, seguridad, realtime | 4:00–7:30 | Alto |
-| **3** | **La conexión con World Office (el corazón)** | 7:30–14:00 | **Máximo** |
-| — | Cierre | 14:00–14:45 | — |
+| **1.5** | **El cómo: nuestro proceso (Excalidraw)** — planner → builder → QA | 4:00–6:00 | Alto |
+| **2** | Cómo lo construí: hexagonal, datos, seguridad, realtime | 6:00–9:00 | Alto |
+| **3** | **La conexión con World Office (el corazón)** | 9:00–15:30 | **Máximo** |
+| — | Cierre | 15:30–16:15 | — |
 
-> Los tiempos son guía, no camisa de fuerza: el techo es 20 min y el Acto 3 puede
-> estirarse si hace falta más detalle. Lo que sobra es Acto 1 (producto), no Acto 3.
+> Los tiempos son guía, no camisa de fuerza: el techo es 20 min y los Actos 1.5, 2 y 3
+> pueden estirarse. Lo que sobra es Acto 1 (producto), no el "cómo" ni World Office.
 
 ---
 
@@ -77,8 +86,36 @@
 
 ### Escena 1.4 — El administrador (2:45–3:35)
 - **[PANTALLA]** Panel admin (`/admin`): alta de usuario, carga de inventario por CSV, y el **tablero** con los 6 KPIs. Luego la sección **Canal WhatsApp (Kapso)**: mostrar el webhook + token y pulsar **"Probar el canal"** → aparece la cotización borrador creada.
-- **[VOZ]** "El administrador controla todo sin depender de un técnico: crea vendedores y contables, sube el catálogo por CSV y ve el negocio en un tablero. Y si mañana quieren activar el canal de WhatsApp, lo prueban desde aquí mismo: pego el mensaje de un cliente, le doy *probar*, y la plataforma crea una cotización borrador que un vendedor revisa —sin instalar nada. WhatsApp no es un módulo aparte: es otra cara del mismo backend."
-- **[NOTA]** El beat del canal WhatsApp corresponde a la **Opción A** (sección de admin para probar Kapso). Si aún no está implementada al grabar, omitir este sub-beat o mostrarlo desde el mockup/staging. Transición dura hacia el Acto 2: baja el "modo demo", sube el "modo ingeniería".
+- **[VOZ]** "El administrador controla todo sin depender de un técnico: crea vendedores y contables, sube el catálogo por CSV y ve el negocio en un tablero. Y el canal de WhatsApp lo prueba desde aquí mismo, sin instalar nada: pego el mensaje de un cliente en el simulador estilo WhatsApp, le doy *enviar*, y la plataforma crea una cotización borrador real que un vendedor revisa. Fíjense en el detalle técnico: primero un **parser** barato intenta entender el mensaje; solo si duda, llama a un **LLM (Claude Haiku)** —así no gastamos tokens en los mensajes fáciles— y el producto siempre se resuelve contra el catálogo real, nunca inventado. WhatsApp no es un módulo aparte: es otra cara del mismo backend."
+- **[NOTA]** El canal WhatsApp está **implementado y funcional** (`/admin/whatsapp`, cascada parser→Haiku detrás de un puerto, config en BD con RLS). Mostrarlo en vivo. El badge del resultado dice "vía parser" o "vía LLM (Haiku)" según el caso —vale la pena enviar un mensaje fácil (parser) y uno ambiguo (LLM) para que se vea la cascada. Transición dura hacia el Acto 2: baja el "modo demo", sube el "modo ingeniería".
+
+---
+
+## ACTO 1.5 · El cómo — cómo llegamos aquí (Excalidraw)
+
+> Se narra dibujando sobre un **canvas de Excalidraw**. Este acto es la respuesta directa
+> al criterio del jurado "entiéndanlo y explíquenlo ustedes": muestra el **chain of thought
+> del equipo** —tres personas con roles claros dirigiendo la IA con intención—, no a la IA
+> haciendo magia. Se va revelando el diagrama por partes mientras se cuenta.
+
+### Escena 1.5.1 — El origen: David como planner/arquitecto (4:00–4:50)
+- **[PANTALLA]** Excalidraw: nodo **"Brief del concurso"** → flecha a **"Claude · Opus 4.8 · effort Max (rol: Planner)"** → tres cajitas de salida: `CLAUDE.md`, `Plan/Roadmap`, `WORLD-OFFICE-INTEGRATION.md (deep research)`. Al lado, abrir los 3 archivos reales en el repo.
+- **[VOZ]** "Esto no empezó en el código, empezó con una decisión de arquitectura. David, de nuestro equipo, copió el brief del concurso a un Google Doc y se lo dio a Claude —Opus 4.8 en effort Max— con una instrucción muy concreta: 'actúa como planner del proyecto, dame ideas fuera de la caja, escríbeme un CLAUDE.md que gobierne todo el repo, y hazme un deep research de cómo integrar con World Office'. De ahí salieron tres archivos: el plan, el CLAUDE.md y la investigación de la API de World Office. David le pasó esos tres archivos a Alejandro, y ese fue el arranque de todo el proyecto."
+- **[NOTA]** Mostrar los archivos reales (`CLAUDE.md`, `docs/WORLD-OFFICE-INTEGRATION.md`, `docs/ROADMAP.md`) prueba que el chain of thought quedó documentado, no improvisado. El deep research de WO es justo lo que más puntúa —se retoma a fondo en el Acto 3.
+
+### Escena 1.5.2 — El build: Alejandro como builder con Claude Code (4:50–5:30)
+- **[PANTALLA]** Excalidraw: una línea de tiempo de etapas —`Desarrollo local` → `GitHub (versionado)` → `Supabase (datos · auth · realtime)` → `Deploy Vercel` → `Testing` → `Canal WhatsApp (Kapso)`. Intercalar **pantallazos reales** de sesiones de Claude Code y del repo evolucionando (commits, PRs).
+- **[VOZ]** "Alejandro tomó esos tres archivos e hizo de builder con Claude Code, sesión tras sesión —y las decisiones fueron nuestras. La plataforma se construyó por etapas: primero el esqueleto y el desarrollo local, luego conectamos GitHub para versionar todo, después Supabase para datos, autenticación y realtime, el despliegue en Vercel, las rondas de testing, y por último el canal de WhatsApp con Kapso. Todo el desarrollo corrió con Opus 4.8 en effort high."
+- **[NOTA]** Los pantallazos de evolución (historial de PRs #10 en adelante, sesiones de QA) dan credibilidad. La línea de etapas en Excalidraw se dibuja mientras se narra.
+
+### Escena 1.5.3 — El QA: Juan Felipe, humano + agéntico (5:30–6:00)
+- **[PANTALLA]** Excalidraw: nodo **"QA"** que se ramifica en **"QA humano (Juan Felipe)"** y **"QA agéntico (Claude Code)"**; una anotación al margen: *"auditoría con Fable en un punto"*. Al lado, `docs/QA6-PLAN.md` / `docs/QA6-HALLAZGOS.md`.
+- **[VOZ]** "Y antes de dar nada por bueno, Juan Felipe hizo QA en dos frentes: humano —probando los flujos como un usuario real— y agéntico —corriendo Claude Code para auditar el código por rol y por componente contra los requisitos. En un punto incluso auditamos la plataforma con Fable, para tener una segunda mirada; pero, para que quede claro, todo el desarrollo se hizo con Opus 4.8. Esas rondas de QA están documentadas en el repo."
+- **[NOTA]** Cerrar el canvas con el diagrama completo: **David (planner) → Alejandro (builder) → Juan Felipe (QA)**, los tres dirigiendo a la IA, apuntando a "Producto entregado".
+
+### Escena 1.5.4 — Puente al detalle técnico (cierre del acto)
+- **[VOZ]** "Ese es el cómo: tres roles humanos —planner, builder y QA— dirigiendo la IA con intención, no dejándola improvisar. Ahora sí, entremos a *cómo funciona por dentro* lo que construimos."
+- **[NOTA]** Transición del Excalidraw al editor de código. De aquí en adelante, el peso es técnico.
 
 ---
 
@@ -165,14 +202,20 @@
 
 **Antes de grabar:**
 - [ ] Grabar contra el **deploy de Vercel** (no hace falta `.env.local`); confirmar que tiene datos seed cargados.
-- [ ] Entorno con datos seed cargado (usuarios de los 3 roles, catálogo, algunas cotizaciones/pedidos de ejemplo).
+- [ ] Entorno con datos seed cargado (usuarios de los 3 roles, catálogo, cliente "Canal WhatsApp", algunas cotizaciones/pedidos de ejemplo).
+- [ ] Migración `whatsapp_config` aplicada y `/admin/whatsapp` probado (enviar un mensaje fácil → "vía parser"; uno ambiguo → "vía LLM (Haiku)" si `INTERPRETE_ADAPTER=haiku`).
 - [ ] Dos sesiones/ventanas listas (vendedor + contable) para el split-screen del realtime (Escena 1.3).
-- [ ] `pnpm test` grabable en verde (10/10) para la Escena 2.3.
+- [ ] **Canvas de Excalidraw preparado** para el Acto 1.5 (diagrama de proceso: brief → planner → 3 archivos → builder/etapas → QA), con capas para ir revelando por escena.
+- [ ] Los **3 archivos de origen** abiertos para la Escena 1.5.1: `CLAUDE.md`, `docs/WORLD-OFFICE-INTEGRATION.md`, `docs/ROADMAP.md`.
+- [ ] Pantallazos de evolución del repo listos (historial de PRs, sesiones de Claude Code) para la Escena 1.5.2.
+- [ ] `pnpm test` grabable en verde (**17/17**) para la Escena 2.3.
 - [ ] `docs/WORLD-OFFICE-INTEGRATION.md` abierto y navegable por secciones (§2.1, §2.4, §2.5, §2.6, §4, §5, §6, §8).
 - [ ] `src/core/ports/world-office.port.ts`, `src/core/domain/idempotency.ts`, `wo-retry.ts`, `wo-worker.ts`, `container.ts` abiertos en pestañas.
 
-**Sobre construir con IA (Acto 0 y 2.0):**
+**Sobre construir con IA (Acto 0, 1.5 y 2.0):**
 - [ ] Decir con confianza que se usó Claude Code, y qué stack se usó.
+- [ ] Nombrar los **roles humanos**: David (planner/arquitecto), Alejandro (builder), Juan Felipe (QA) — la IA se dirigió, no improvisó.
+- [ ] Ser preciso con los modelos: **planeación Opus 4.8 effort Max**, **desarrollo Opus 4.8 effort high**, **auditoría con Fable** en un punto (pero el desarrollo fue Opus 4.8).
 - [ ] Encuadrar que el video demuestra **entendimiento**, no autoría de la herramienta: cada afirmación técnica narrada como decisión propia ("decidí X porque Y").
 - [ ] Nunca decir "Claude lo hizo y no sé cómo" — el jurado penaliza justo eso.
 
