@@ -28,10 +28,15 @@
 > **El "cómo" (chain of thought del equipo):** el **Acto 1.5** narra sobre un canvas de
 > **Excalidraw** el proceso real —tres personas con roles claros dirigiendo la IA: David
 > (planner/arquitecto), Alejandro (builder con Claude Code) y Juan Felipe (QA humano +
-> agéntico). Es la evidencia más directa del criterio "entiéndanlo y explíquenlo ustedes".
+> agéntico), apoyados en **Composio** como capa de integración/operación (migraciones,
+> deploys, tooling). Es la evidencia más directa del criterio "entiéndanlo y explíquenlo ustedes".
 > **Modelos usados (decir con precisión):** planeación con **Opus 4.8 en effort Max**;
 > desarrollo con **Opus 4.8 en effort high**; en un punto se auditó con **Fable** para una
 > segunda mirada —pero todo el desarrollo fue con Opus 4.8.
+>
+> **Detalle técnico que sí explicamos (Acto 2):** qué hace **cada una de las 12 tablas** de
+> Supabase, y **para qué sirve cada variable de entorno** de Vercel y por qué existe (los
+> "seams" mock↔real). Lo que no se explique, no se evalúa.
 
 ---
 
@@ -41,10 +46,10 @@
 |---|---|---|---|
 | **0** | Cold open: qué es, con qué se construyó (Claude Code) | 0:00–0:40 | Encuadre |
 | **1** | El dolor + producto funcionando (vendedor + contable + admin) | 0:40–4:00 | Contexto |
-| **1.5** | **El cómo: nuestro proceso (Excalidraw)** — planner → builder → QA | 4:00–6:00 | Alto |
-| **2** | Cómo lo construí: hexagonal, datos, seguridad, realtime | 6:00–9:00 | Alto |
-| **3** | **La conexión con World Office (el corazón)** | 9:00–15:30 | **Máximo** |
-| — | Cierre | 15:30–16:15 | — |
+| **1.5** | **El cómo: nuestro proceso (Excalidraw)** — planner → builder → QA → **Composio** | 4:00–6:30 | Alto |
+| **2** | Arquitectura: hexagonal · seguridad · realtime · **12 tablas** · **variables de entorno** | 6:30–10:00 | Alto |
+| **3** | **La conexión con World Office (el corazón)** | 10:00–16:00 | **Máximo** |
+| — | Cierre | 16:00–16:45 | — |
 
 > Los tiempos son guía, no camisa de fuerza: el techo es 20 min y los Actos 1.5, 2 y 3
 > pueden estirarse. Lo que sobra es Acto 1 (producto), no el "cómo" ni World Office.
@@ -113,8 +118,13 @@
 - **[VOZ]** "Y antes de dar nada por bueno, Juan Felipe hizo QA en dos frentes: humano —probando los flujos como un usuario real— y agéntico —corriendo Claude Code para auditar el código por rol y por componente contra los requisitos. En un punto incluso auditamos la plataforma con Fable, para tener una segunda mirada; pero, para que quede claro, todo el desarrollo se hizo con Opus 4.8. Esas rondas de QA están documentadas en el repo."
 - **[NOTA]** Cerrar el canvas con el diagrama completo: **David (planner) → Alejandro (builder) → Juan Felipe (QA)**, los tres dirigiendo a la IA, apuntando a "Producto entregado".
 
-### Escena 1.5.4 — Puente al detalle técnico (cierre del acto)
-- **[VOZ]** "Ese es el cómo: tres roles humanos —planner, builder y QA— dirigiendo la IA con intención, no dejándola improvisar. Ahora sí, entremos a *cómo funciona por dentro* lo que construimos."
+### Escena 1.5.4 — Composio: la columna vertebral de integración y operación (6:00–6:30)
+- **[PANTALLA]** Excalidraw: un nodo central **"Composio"** conectado a `Supabase`, `Vercel`, `GitHub`, `Google`… (500+ apps). Opcional: una captura de una acción real ejecutada por Composio (aplicar la migración, o revisar el deploy).
+- **[VOZ]** "Y hay una pieza que fue clave en todo esto: **Composio**. Es la capa que nos conectó de forma segura a las herramientas —Supabase, Vercel, GitHub, Google— desde un solo lugar, sin cablear cada API a mano ni andar copiando tokens. Con Composio **aplicamos migraciones a la base de datos, verificamos el estado de los despliegues en Vercel y operamos la infraestructura sin salir del flujo de trabajo**. En vez de perder tiempo en el pegamento entre servicios, nos concentramos en el producto. Esa fue nuestra columna vertebral de integración y operación —y también fue una decisión deliberada, con acciones trazables."
+- **[NOTA]** Si se puede, mostrar una acción real de Composio (la migración de `whatsapp_config` aplicada, o el chequeo del deploy). Refuerza que hasta la operación fue dirigida por nosotros, no improvisada.
+
+### Escena 1.5.5 — Puente al detalle técnico (cierre del acto)
+- **[VOZ]** "Ese es el cómo: tres roles humanos —planner, builder y QA— dirigiendo la IA con intención y apoyados en Composio para operar, no dejando nada a la improvisación. Ahora sí, entremos a *cómo funciona por dentro* lo que construimos."
 - **[NOTA]** Transición del Excalidraw al editor de código. De aquí en adelante, el peso es técnico.
 
 ---
@@ -142,8 +152,31 @@
 
 ### Escena 2.3 — Realtime, notificaciones y dominio testeado (4:50–5:30)
 - **[PANTALLA]** `src/features/orders/components/notificaciones-bell.tsx` (suscripción Realtime) y, en paralelo, la terminal con `pnpm test` → **10/10 verdes**. Mostrar `src/core/domain/` con `idempotency.ts`, `wo-retry.ts`, `cotizacion.ts` y sus `.test.ts`.
-- **[VOZ]** "El panel del contable usa Supabase Realtime: cuando se crea un pedido, la campana se enciende sola. Las notificaciones por correo están detrás de un `NotificationPort` —mock en el concurso, Gmail en producción, mismo patrón puerto/adapter. Y la lógica que de verdad no puede fallar —cómo se arma la idempotencia, cómo se clasifica un error de World Office como reintentable o permanente, cómo se calcula una cotización— es **dominio puro, sin dependencias externas, y está cubierto por tests**. Diez pruebas, todas verdes. Eso me deja refactorizar con red."
-- **[NOTA]** Transición: "Y toda esta arquitectura existe por una sola razón: conectar limpio con World Office. Ese es el criterio que más pesa, así que ahí me voy a detener de verdad."
+- **[VOZ]** "El panel del contable usa Supabase Realtime: cuando se crea un pedido, la campana se enciende sola. Las notificaciones por correo están detrás de un `NotificationPort` —mock en el concurso, Gmail en producción, mismo patrón puerto/adapter. Y la lógica que de verdad no puede fallar —cómo se arma la idempotencia, cómo se clasifica un error de World Office como reintentable o permanente, cómo se calcula una cotización, cómo el parser interpreta un mensaje de WhatsApp— es **dominio puro, sin dependencias externas, y está cubierto por tests**. Diecisiete pruebas, todas verdes. Eso me deja refactorizar con red."
+- **[NOTA]** `pnpm test` → **17/17 verdes** (dominio: cotización, idempotencia, clasificación de errores WO, parser de pedidos).
+
+### Escena 2.4 — El modelo de datos: 12 tablas, cada una con un porqué (6:00–6:50)
+- **[PANTALLA]** Supabase → Table Editor (o el diagrama de `docs/DATA-MODEL.md`). Ir señalando cada grupo de tablas mientras se nombran.
+- **[VOZ]** "El modelo de datos son **doce tablas** en Postgres, y ninguna está de adorno —las agrupo por función:
+  **Identidad y acceso:** `profiles` (los usuarios y su rol: vendedor, contable, administrador) y `clientes` (los clientes con su descuento propio y el mapeo al 'tercero' de World Office —aquí también vive el cliente 'Canal WhatsApp').
+  **Catálogo:** `productos` (código contable, descripción, precio de lista; la fuente de verdad es World Office) e `inventario` (existencias por producto y bodega —lo que hace que el stock se vea en vivo y que lo agotado no se pueda cotizar).
+  **Transacción:** `cotizaciones` y `cotizacion_items`, `pedidos` y `pedido_items`. En las líneas guardamos **snapshots** —congelamos código, descripción y precio al momento de crear— para que el documento sea fiel aunque el catálogo cambie después.
+  **Integración y resiliencia:** `wo_outbox` (la cola de envío a World Office con su llave de idempotencia —el corazón de la robustez: si WO está caído, el pedido no se pierde) y `notificaciones` (los avisos al contable, en tiempo real).
+  **Gobierno:** `audit_log` (auditoría de toda acción sensible: crear un usuario, facturar, un pedido por WhatsApp) y `whatsapp_config` (el token y el vendedor del canal, administrable desde el panel).
+  Y todas, sin excepción, con **Row Level Security**: la seguridad vive en la base, no en la pantalla."
+- **[NOTA]** No leer las 12 como lista plana —narrar por los 5 grupos y señalarlos en el Table Editor. El punto que suma: cada tabla responde a un requisito, y los *snapshots* + el *outbox* son decisiones de robustez, no accidentes.
+
+### Escena 2.5 — Los "seams": todo se configura por variable de entorno (6:50–7:40)
+- **[PANTALLA]** Vercel → Environment Variables (la lista real), al lado de `.env.example` y `src/lib/container.ts` (el composition root).
+- **[VOZ]** "Y esto conecta con la arquitectura: **cada frontera con el mundo exterior es una variable de entorno**, y todas se resuelven en un único punto de composición, `container.ts`. En Vercel:
+  `WORLD_OFFICE_ADAPTER` —mock o real— es el seam estrella: pasar del concurso a producción es cambiar esta variable, sin tocar dominio.
+  `NOTIFICATION_ADAPTER` —mock o gmail— hace lo mismo con las notificaciones.
+  `INTERPRETE_ADAPTER` —mock o haiku— decide si el canal de WhatsApp usa solo el parser o también el LLM.
+  `ANTHROPIC_API_KEY` es la clave de Haiku y, como toda clave, **vive solo en el servidor** —nunca llega al navegador.
+  `SUPABASE_SERVICE_ROLE_KEY` es la llave privilegiada que usa el worker para procesar el outbox; también solo servidor.
+  Y las `NEXT_PUBLIC_*` son las únicas que llegan al cliente —y son seguras porque detrás está la Row Level Security.
+  El patrón es deliberado: **secretos solo en el servidor, y cada integración se activa o se simula con una variable**. Por eso el 90% está entregado hoy y el 10% de producción es configuración, no reescritura."
+- **[NOTA]** Mostrar la lista real de Vercel mientras se nombran. Aquí el argumento 'mock↔real = 1 variable' se **generaliza a todos los seams** —es el corazón del diseño, dicho una vez más con evidencia en pantalla.
 
 ---
 
@@ -208,6 +241,9 @@
 - [ ] **Canvas de Excalidraw preparado** para el Acto 1.5 (diagrama de proceso: brief → planner → 3 archivos → builder/etapas → QA), con capas para ir revelando por escena.
 - [ ] Los **3 archivos de origen** abiertos para la Escena 1.5.1: `CLAUDE.md`, `docs/WORLD-OFFICE-INTEGRATION.md`, `docs/ROADMAP.md`.
 - [ ] Pantallazos de evolución del repo listos (historial de PRs, sesiones de Claude Code) para la Escena 1.5.2.
+- [ ] Nodo **Composio** en el Excalidraw (Escena 1.5.4) + captura de una acción real (migración aplicada / chequeo de deploy).
+- [ ] **Supabase → Table Editor** abierto (12 tablas) para la Escena 2.4.
+- [ ] **Vercel → Environment Variables** abierto (lista real) para la Escena 2.5.
 - [ ] `pnpm test` grabable en verde (**17/17**) para la Escena 2.3.
 - [ ] `docs/WORLD-OFFICE-INTEGRATION.md` abierto y navegable por secciones (§2.1, §2.4, §2.5, §2.6, §4, §5, §6, §8).
 - [ ] `src/core/ports/world-office.port.ts`, `src/core/domain/idempotency.ts`, `wo-retry.ts`, `wo-worker.ts`, `container.ts` abiertos en pestañas.
