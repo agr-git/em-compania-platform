@@ -14,7 +14,7 @@ export async function probarCanalWhatsapp(mensaje: string): Promise<IngestResult
   await requireAdmin();
   const texto = (mensaje ?? "").trim();
   if (!texto) {
-    return { ok: false, error: "Escribe un mensaje de ejemplo.", lineas: [], noEncontrados: [], via: "items" };
+    return { ok: false, error: "Escribe un mensaje de ejemplo.", lineas: [], noEncontrados: [], agotados: [], via: "items" };
   }
   const result = await ingestarPedidoWhatsapp({ mensaje: texto, telefono: "simulador-admin", esPrueba: true });
   revalidatePath("/admin/whatsapp");

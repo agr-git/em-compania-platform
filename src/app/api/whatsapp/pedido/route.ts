@@ -73,5 +73,6 @@ export async function POST(req: Request) {
     via: result.via,
     lineas: result.lineas,
     no_encontrados: result.noEncontrados,
+    agotados: result.agotados,
   });
 }

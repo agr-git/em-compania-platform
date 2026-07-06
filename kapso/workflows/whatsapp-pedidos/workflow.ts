@@ -60,6 +60,8 @@ workflow.addNode("asesor", {
     "Luego confírmale el total y las líneas de la cotización creada, y avísale que quedó guardada",
     "como borrador en la plataforma para que él la revise y la convierta en pedido.",
     "Si algún producto no se encontró, díselo y ofrécele alternativas.",
+    "Si la respuesta trae `agotados`, avísale cuáles productos no tienen stock suficiente",
+    "(nombre, cuánto pidió y cuánto hay) y que el pedido se bloqueará hasta reabastecerlos.",
     "Si `crear_cotizacion` falla, discúlpate breve, dile que hubo un problema técnico al guardar",
     "y pídele que lo intente de nuevo en un momento. NO transfieras ni menciones a otra persona.",
     "Responde siempre en español, claro y cordial.",

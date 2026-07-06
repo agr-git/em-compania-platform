@@ -30,6 +30,13 @@ export interface LineaIngesta {
   total: number;
 }
 
+export interface AgotadoIngesta {
+  codigo: string;
+  descripcion: string;
+  pedida: number;
+  disponible: number;
+}
+
 export interface IngestResult {
   ok: boolean;
   error?: string;
@@ -38,6 +45,8 @@ export interface IngestResult {
   total?: number;
   lineas: LineaIngesta[];
   noEncontrados: string[];
+  /** Líneas cotizadas cuyo stock no alcanza (la cotización se crea igual; el pedido las bloqueará). */
+  agotados: AgotadoIngesta[];
   via: "parser" | "llm" | "items";
 }
 
@@ -54,7 +63,7 @@ export async function ingestarPedidoWhatsapp(input: IngestInput): Promise<Ingest
     via = resuelto.via;
   }
   if (!items || items.length === 0) {
-    return { ok: false, error: "No se reconoció ningún producto.", lineas: [], noEncontrados: [], via };
+    return { ok: false, error: "No se reconoció ningún producto.", lineas: [], noEncontrados: [], agotados: [], via };
   }
 
   // 2. Cliente y vendedor del canal.
@@ -64,7 +73,7 @@ export async function ingestarPedidoWhatsapp(input: IngestInput): Promise<Ingest
     .eq("nombre", "Canal WhatsApp")
     .maybeSingle();
   if (!cliente) {
-    return { ok: false, error: "Cliente 'Canal WhatsApp' no configurado.", lineas: [], noEncontrados: [], via };
+    return { ok: false, error: "Cliente 'Canal WhatsApp' no configurado.", lineas: [], noEncontrados: [], agotados: [], via };
   }
   const { data: vendedor } = await sb
     .from("profiles")
@@ -72,7 +81,7 @@ export async function ingestarPedidoWhatsapp(input: IngestInput): Promise<Ingest
     .eq("email", config.vendedorEmail)
     .maybeSingle();
   if (!vendedor) {
-    return { ok: false, error: "Vendedor por defecto no encontrado.", lineas: [], noEncontrados: [], via };
+    return { ok: false, error: "Vendedor por defecto no encontrado.", lineas: [], noEncontrados: [], agotados: [], via };
   }
 
   // 3. Resolver cada ítem contra el catálogo real (búsqueda dual).
@@ -113,7 +122,35 @@ export async function ingestarPedidoWhatsapp(input: IngestInput): Promise<Ingest
   }
 
   if (lineas.length === 0) {
-    return { ok: false, error: "No se reconoció ningún producto.", lineas: [], noEncontrados, via };
+    return { ok: false, error: "No se reconoció ningún producto.", lineas: [], noEncontrados, agotados: [], via };
+  }
+
+  // 3b. Aviso de stock: la cotización se crea igual (es una oferta), pero marcamos
+  // las líneas cuyo inventario no alcanza para que el vendedor lo sepa antes de
+  // convertir en pedido (donde SÍ se bloquea por stock).
+  const agotados: AgotadoIngesta[] = [];
+  const { data: inv } = await sb
+    .from("inventario")
+    .select("producto_id, cantidad_disponible")
+    .in(
+      "producto_id",
+      lineas.map((l) => l.producto_id),
+    );
+  const disponible = new Map<string, number>();
+  for (const r of inv ?? []) {
+    const id = r.producto_id as string;
+    disponible.set(id, (disponible.get(id) ?? 0) + Number(r.cantidad_disponible));
+  }
+  for (const l of lineas) {
+    const disp = disponible.get(l.producto_id) ?? 0;
+    if (disp < l.cantidad) {
+      agotados.push({
+        codigo: l.codigo_contable_snap,
+        descripcion: l.descripcion_snap,
+        pedida: l.cantidad,
+        disponible: disp,
+      });
+    }
   }
 
   // 4. Crear la cotización borrador + líneas + auditoría.
@@ -133,7 +170,7 @@ export async function ingestarPedidoWhatsapp(input: IngestInput): Promise<Ingest
     .select("id")
     .single();
   if (error || !cot) {
-    return { ok: false, error: "No se pudo crear la cotización.", lineas: [], noEncontrados, via };
+    return { ok: false, error: "No se pudo crear la cotización.", lineas: [], noEncontrados, agotados: [], via };
   }
 
   await sb.from("cotizacion_items").insert(lineas.map((l) => ({ ...l, cotizacion_id: cot.id })));
@@ -142,7 +179,13 @@ export async function ingestarPedidoWhatsapp(input: IngestInput): Promise<Ingest
     accion: input.esPrueba ? "cotizacion_whatsapp_prueba" : "cotizacion_whatsapp",
     entidad: "cotizacion",
     entidad_id: cot.id,
-    payload: { telefono: input.telefono ?? null, via, no_encontrados: noEncontrados, prueba: input.esPrueba ?? false },
+    payload: {
+      telefono: input.telefono ?? null,
+      via,
+      no_encontrados: noEncontrados,
+      agotados: agotados.length,
+      prueba: input.esPrueba ?? false,
+    },
   });
 
   return {
@@ -157,6 +200,7 @@ export async function ingestarPedidoWhatsapp(input: IngestInput): Promise<Ingest
       total: l.total_linea,
     })),
     noEncontrados,
+    agotados,
     via,
   };
 }

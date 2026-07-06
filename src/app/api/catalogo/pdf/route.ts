@@ -3,9 +3,10 @@ import { PDFDocument, StandardFonts, rgb } from "pdf-lib";
 import { createSupabaseAdminClient } from "@/lib/supabase/admin";
 
 /**
- * Catálogo de E.M. Compañía en PDF, generado en vivo desde la tabla `productos`.
- * Público de solo-lectura (el middleware deja pasar /api/catalogo): lo descarga
- * el agente de WhatsApp (Kapso) con `send_media` para enviárselo al vendedor.
+ * Catálogo de E.M. Compañía en PDF, generado en vivo desde `productos` + `inventario`.
+ * Público de solo-lectura (el middleware deja pasar /api/catalogo): lo descarga el
+ * agente de WhatsApp (Kapso) con `send_media`. Sin cache: cada llamado refleja el
+ * catálogo y las existencias del momento (marca "Agotado" lo que no tiene stock).
  */
 export const dynamic = "force-dynamic";
 
@@ -26,13 +27,24 @@ export async function GET() {
   const sb = createSupabaseAdminClient();
   const { data: productos, error } = await sb
     .from("productos")
-    .select("codigo_contable, descripcion, categoria, unidad, precio_lista")
+    .select("id, codigo_contable, descripcion, categoria, unidad, precio_lista")
     .eq("activo", true)
     .order("categoria")
     .order("codigo_contable");
 
   if (error) {
     return NextResponse.json({ error: "No se pudo leer el catálogo." }, { status: 500 });
+  }
+
+  // Existencias por producto (sumadas entre bodegas) para marcar agotados.
+  const ids = (productos ?? []).map((p) => p.id as string);
+  const disponible = new Map<string, number>();
+  if (ids.length > 0) {
+    const { data: inv } = await sb.from("inventario").select("producto_id, cantidad_disponible").in("producto_id", ids);
+    for (const r of inv ?? []) {
+      const id = r.producto_id as string;
+      disponible.set(id, (disponible.get(id) ?? 0) + Number(r.cantidad_disponible));
+    }
   }
 
   const doc = await PDFDocument.create();
@@ -46,9 +58,27 @@ export async function GET() {
   const ink = rgb(0.09, 0.09, 0.09);
   const muted = rgb(0.45, 0.42, 0.38);
   const brand = rgb(0.88, 0.43, 0.23); // terracota E.M.
+  const rojo = rgb(0.8, 0.2, 0.2);
+
+  const xCod = M;
+  const xDesc = M + 72;
+  const xEstado = 392;
+  const xUnidad = 452;
+  const xPrecioRight = W - M;
 
   let page = doc.addPage([W, H]);
   let y = H - M;
+
+  const encabezadoTabla = () => {
+    page.drawText("Código", { x: xCod, y, size: 9, font: bold, color: muted });
+    page.drawText("Descripción", { x: xDesc, y, size: 9, font: bold, color: muted });
+    page.drawText("Estado", { x: xEstado, y, size: 9, font: bold, color: muted });
+    page.drawText("Unidad", { x: xUnidad, y, size: 9, font: bold, color: muted });
+    page.drawText("Precio", { x: xPrecioRight - 40, y, size: 9, font: bold, color: muted });
+    y -= rowH;
+    page.drawLine({ start: { x: M, y: y + 4 }, end: { x: W - M, y: y + 4 }, thickness: 0.5, color: muted });
+    y -= 4;
+  };
 
   const nuevaPagina = () => {
     page = doc.addPage([W, H]);
@@ -56,17 +86,7 @@ export async function GET() {
     encabezadoTabla();
   };
 
-  const encabezadoTabla = () => {
-    page.drawText("Código", { x: M, y, size: 9, font: bold, color: muted });
-    page.drawText("Descripción", { x: M + 80, y, size: 9, font: bold, color: muted });
-    page.drawText("Unidad", { x: 420, y, size: 9, font: bold, color: muted });
-    page.drawText("Precio lista", { x: 500, y, size: 9, font: bold, color: muted });
-    y -= rowH;
-    page.drawLine({ start: { x: M, y: y + 4 }, end: { x: W - M, y: y + 4 }, thickness: 0.5, color: muted });
-    y -= 4;
-  };
-
-  // Portada / título
+  // Título
   page.drawText("Catálogo E.M. Compañía", { x: M, y: y - 6, size: 20, font: bold, color: brand });
   y -= 30;
   page.drawText("Sellos mecánicos · Capacitores · Refrigeración", { x: M, y, size: 11, font, color: muted });
@@ -86,33 +106,32 @@ export async function GET() {
       y -= rowH;
     }
 
+    const agotado = (disponible.get(p.id as string) ?? 0) <= 0;
     let desc = safe(String(p.descripcion || ""));
-    if (desc.length > 62) desc = desc.slice(0, 60) + "...";
+    if (desc.length > 52) desc = desc.slice(0, 50) + "...";
     const precio = money(Number(p.precio_lista));
 
-    page.drawText(safe(String(p.codigo_contable || "")), { x: M, y, size: 9, font, color: ink });
-    page.drawText(desc, { x: M + 80, y, size: 9, font, color: ink });
-    page.drawText(safe(String(p.unidad || "UND")), { x: 420, y, size: 9, font, color: muted });
+    page.drawText(safe(String(p.codigo_contable || "")), { x: xCod, y, size: 9, font, color: ink });
+    page.drawText(desc, { x: xDesc, y, size: 9, font, color: agotado ? muted : ink });
+    if (agotado) page.drawText("Agotado", { x: xEstado, y, size: 9, font: bold, color: rojo });
+    page.drawText(safe(String(p.unidad || "UND")), { x: xUnidad, y, size: 9, font, color: muted });
     const pw = font.widthOfTextAtSize(precio, 9);
-    page.drawText(precio, { x: W - M - pw, y, size: 9, font, color: ink });
+    page.drawText(precio, { x: xPrecioRight - pw, y, size: 9, font, color: ink });
     y -= rowH;
   }
 
   // Pie en la última página
-  page.drawText(`${(productos ?? []).length} productos · precios de lista sujetos a cambios`, {
-    x: M,
-    y: M - 20,
-    size: 8,
-    font,
-    color: muted,
-  });
+  page.drawText(
+    `${(productos ?? []).length} productos · "Agotado" = sin existencias al momento de generar · precios sujetos a cambios`,
+    { x: M, y: M - 20, size: 8, font, color: muted },
+  );
 
   const bytes = await doc.save();
   return new NextResponse(Buffer.from(bytes), {
     headers: {
       "Content-Type": "application/pdf",
       "Content-Disposition": 'inline; filename="catalogo-em-compania.pdf"',
-      "Cache-Control": "public, max-age=300",
+      "Cache-Control": "no-store",
     },
   });
 }

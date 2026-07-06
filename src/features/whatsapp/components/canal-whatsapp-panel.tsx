@@ -190,6 +190,24 @@ export function CanalWhatsappPanel({ webhookUrl, ingestToken, vendedorEmail, hab
             </p>
           </div>
         )}
+
+        {resultado?.ok && resultado.agotados.length > 0 && (
+          <div className="rounded-xl border border-amber-300 bg-amber-50 p-4 text-sm">
+            <div className="font-medium text-amber-800">
+              ⚠ {resultado.agotados.length} ítem(s) sin stock suficiente
+            </div>
+            <ul className="mt-1 space-y-0.5 text-xs text-amber-700">
+              {resultado.agotados.map((a, i) => (
+                <li key={i}>
+                  {a.descripcion} — pides {a.pedida}, hay {a.disponible}
+                </li>
+              ))}
+            </ul>
+            <p className="mt-1 text-xs text-amber-700">
+              Quedan en la cotización (es una oferta), pero el pedido se bloqueará hasta reabastecer.
+            </p>
+          </div>
+        )}
       </div>
     </div>
   );
