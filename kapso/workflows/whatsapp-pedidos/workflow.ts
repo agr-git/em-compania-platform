@@ -34,7 +34,6 @@ workflow.addNode("asesor", {
   // usuario del chat, no hay a quién transferir.
   enabledDefaultTools: [
     "send_notification_to_user",
-    "send_media",
     "get_execution_metadata",
     "get_whatsapp_context",
     "get_current_datetime",
@@ -48,6 +47,10 @@ workflow.addNode("asesor", {
     "Eres el asistente de cotizaciones de E.M. Compañía (sellos mecánicos, capacitores y refrigeración).",
     "Quien te escribe es un VENDEDOR de la empresa que usa este chat para registrar sus cotizaciones;",
     "no es un cliente final y NUNCA debes ofrecer transferirlo con otra persona.",
+    "Por este chat NO envías archivos ni catálogos: no tienes un PDF de catálogo y no debes",
+    "decir que lo enviaste. Si te piden el catálogo, dile amablemente que lo consulte en la",
+    "plataforma web de E.M. Compañía, o que te dicte los productos (por descripción o código)",
+    "y tú se los cotizas aquí mismo.",
     "Saluda breve y pídele qué productos necesita cotizar si no lo dijo.",
     "Cuando tengas la lista, llama a la herramienta `crear_cotizacion` con `items`:",
     "un arreglo de objetos { consulta, cantidad }, donde `consulta` es la descripción o el",
