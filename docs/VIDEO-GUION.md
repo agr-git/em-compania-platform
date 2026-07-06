@@ -99,6 +99,11 @@
 - **[VOZ]** "Dos detalles que muestran que esto está pensado. Uno: el catálogo que envía el agente por WhatsApp no es un archivo estático —es un **PDF generado en vivo desde la base de datos**, con precios actualizados y lo agotado marcado. Dos: el manejo de inventario tiene dos niveles. Cotizar es una **oferta**: puedes cotizar algo agotado, pero la plataforma te **avisa** que no hay stock. Convertir en **pedido** es el compromiso: ahí sí se **valida el inventario** y no te deja comprometer lo que no existe. Cotización flexible, pedido estricto."
 - **[NOTA]** Refuerza rigor de negocio: el gate real de stock está en el pedido, no en la cotización. El catálogo PDF es una feature vendible (se regenera por llamado, sin cache). Endpoint `/api/catalogo/pdf`; validación en `convertirEnPedido` ("Stock insuficiente para convertir en pedido").
 
+### Escena 1.4c — Nota de voz: el dolor original, resuelto (⭐ ~30s)
+- **[PANTALLA]** En el sandbox de Kapso, el vendedor **manda una nota de voz** dictando el pedido (ej. *"regálame dos sellos de siete octavos y cinco capacitores de cuarenta"*). El agente la entiende y crea la cotización borrador → se ve aparecer en el panel.
+- **[VOZ]** "Y aquí está lo que cierra el círculo con el problema original. El enunciado dice que hoy los pedidos entran por WhatsApp con **fotos y audios**. En vez de pelear contra ese hábito, lo **absorbemos**: el vendedor manda una **nota de voz**, Kapso la transcribe, y esa transcripción entra por **exactamente la misma tubería** —el mismo parser, el mismo LLM, la misma búsqueda en el catálogo— y queda la cotización lista. No tuve que tocar el backend: como el canal ya recibe lenguaje natural, el audio transcrito encaja sin reescribir nada. Ese es el pago del diseño hexagonal."
+- **[NOTA]** ⭐ **Beat de alto impacto** —conecta directo con el dolor del enunciado y demuestra el seam (texto/audio = misma entrada). Confirmado funcionando en el sandbox de Kapso (Workflow agent, sin Hermes). Graba una nota de voz clara y corta.
+
 ---
 
 ## ACTO 1.5 · El cómo — cómo llegamos aquí (Excalidraw)

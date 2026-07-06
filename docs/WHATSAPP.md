@@ -123,7 +123,9 @@ curl -s -X PATCH "https://app.kapso.ai/platform/v1/workflows/ed706995-8d2f-4d05-
 
 - **Solo el teléfono activado chatea con el sandbox.** El que presente debe usar **ese** dispositivo;
   el cliente no podrá escribirle desde su teléfono hasta go-live con número real.
-- **Empezar con texto** (no audios): las notas de voz requieren transcripción (paso extra).
+- **Texto y nota de voz funcionan:** el sandbox de Kapso (Workflow agent, sin Hermes) transcribe las
+  notas de voz y la transcripción entra por la misma tubería (parser→LLM→catálogo). Buen beat de demo
+  —conecta con el dolor original (fotos/audios). Graba una nota de voz corta y clara.
 - **Guion sugerido:** (1) el presentador escribe un pedido por WhatsApp → aparece la cotización en
   el panel del vendedor en vivo; (2) muestra "consultar catálogo" (precio de un producto); (3) como
   admin, pide "resumen de la semana" y muestra los KPIs. Cierra conectando con el tablero in-app.
@@ -137,7 +139,8 @@ curl -s -X PATCH "https://app.kapso.ai/platform/v1/workflows/ed706995-8d2f-4d05-
 - **Número real** de WhatsApp Business (deja de ser sandbox → cualquiera escribe).
 - **Mapeo teléfono → cliente:** hoy va a un cliente genérico; agregar `telefono` a `clientes` y
   resolver el cliente por el número entrante (o que el agente lo pregunte).
-- **Audios:** habilitar transcripción para mantener el hábito de notas de voz.
+- **Audios:** ya funcionan en el sandbox (Kapso transcribe la nota de voz → misma tubería, sin tocar
+  el backend). En go-live basta confirmar/ajustar el proveedor de transcripción en Kapso.
 - **¿Cotización o pedido?** Se eligió cotización (revisión humana); se puede cablear a pedido directo
   reusando el mismo flujo (outbox/World Office).
 - **Catálogo/resumen:** cablear las capacidades 2 y 3 (endpoints + tools + variables Kapso).
